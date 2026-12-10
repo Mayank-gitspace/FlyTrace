@@ -1,36 +1,33 @@
 # FlyTrace evaluation prototype
 
-An evaluator can replay the same fictional observations, inspect why a finding appeared, and trace every supporting caption to an indexed frame.
+## Feature specification
 
-## Three requirements
+FlyTrace helps a property owner review a fictional drone patrol, distinguish observations from alerts, and inspect the evidence behind each finding.
 
-1. Show the fixture's local clock. The after-hours interval starts at 22:00 inclusive and ends at 06:00 exclusive the next morning. Midnight belongs to the same shift. Six observed seconds trigger one gate alert when successive person observations are at most three seconds apart. Starting a new shift resets the evidence window.
-2. Log captioned vehicle occupancy at fictional Juniper Gate. Consecutive vehicle frames coalesce. A clear gate followed by a vehicle opens a second visit. A gap longer than three seconds makes continuity ambiguous. A visit counts zone occupancy; a caption cannot establish vehicle identity.
-3. Resolve findings and log entries to the selected snapshot's SQLite frame records. Playback reveals evidence through the current second. Full-replay search explicitly includes future frames.
+1. Replay authored frame captions and synthetic telemetry in timestamp order, showing the site clock and vehicle visits.
+2. Raise security and safety findings only when their rules have enough evidence, and show a human-facing next step.
+3. Store frames in a searchable SQLite index and resolve findings to the exact records in the selected replay.
 
-## Data flow
+## Architecture and assumptions
 
-Fixture clock metadata + caption CSV + fictional telemetry CSV → timestamp ordering and frame-ID deduplication → private per-launch snapshot. The Python rule engine derives gate findings. SQLite indexes original frames and tags by replay ID. Streamlit uses the playback clock to reveal findings, fetch their evidence, and summarize vehicle observations separately.
+	authored captions + synthetic telemetry + fictional gate records
+	  -> ordered replay and frame-ID deduplication
+	  -> deterministic rules + per-replay SQLite index
+	  -> Streamlit timeline, evidence, search and Analyst
 
-## Evaluation
+Python keeps decisions testable; SQLite stores and filters timestamped observations; Streamlit displays the replay. Telemetry is matched at or before the current observation. Fictional local times do not model daylight-saving transitions. Text captions are controlled inputs, not the output of a camera detector. Vehicle visits measure occupancy; repeated captions cannot establish identity.
 
-Daytime and midnight use identical frames. At noon the six-second dwell is logged as daytime presence. With the 23:59:54 start, N0, N1 and N2 support one midnight alert. The captions name a van at seconds 8 and 10, a clear gate at 11, a car at 12 and a truck at 17. The final observation leaves the visit count ambiguous. Only attributes explicitly present in the original caption are displayed.
+## Verified synthetic behavior
 
-The gap fixture has person frames at seconds 0 and 6. The naive first-to-last elapsed-time check reaches six seconds. The gap-aware evaluation records insufficient evidence at second 4 and emits zero alerts. This synthetic counterexample demonstrates a specific failure mode; it provides no estimate of error rates on other data.
+- **Gate dwell:** Six observed seconds with no interval greater than three seconds trigger one after-hours alert (22:00 inclusive to 06:00 exclusive). N0, N1 and N2 support the midnight alert; the same observations at noon do not raise it.
+- **Vehicle observations:** The van frames at 8 and 10 s are one visit. A clear gate precedes a car at 12 s; a truck at 17 s follows an ambiguous gap. Truck-only search returns the original frame at 17 s.
+- **Access:** Gate, frame ID and second must match the decision record. A matched approval records an expected visitor. Missing records remain unverified. A restricted crossing plus a matching denial supports possible unauthorized entry. Review the crossing frame and gate record before drawing a conclusion.
+- **Safety:** A telemetry reading at or below 20% starts a low-battery episode; recovery above 20% rearms it. Warnings at 4 and 14 s do not depend on new captions.
+- **Analyst:** The deterministic Analyst produces a recap and answers supported follow-up questions from records up to the playhead. It does not use an LLM or control a drone.
 
-## Review and limits
+## Dropout comparison
 
-Independent review replayed person captions at seconds 0, 3 and 6 and found that the original cart-only rule missed the alert. The coding session corrected the grammar and fixtures and added a regression asserting all three supporting IDs and timestamps. The evaluation tests additionally cover shift boundaries, a daytime non-alert, midnight evidence, confirmed vehicle re-entry and an ambiguous gap. Run the suite from the checkout with `.\.venv\Scripts\python.exe -B -m unittest -v`.
-
-The clock uses fictional local dates without time zones or daylight-saving transitions. Inputs use a controlled caption vocabulary and a single named zone. Vehicle logs describe observations and cannot identify a returning vehicle. Use the README's loopback launch command for local review. Any later hosted version requires a separate hosting decision, access controls and a review of dataset scope before changing the binding.
-
-
-
-## Final local evaluation
-
-The supported UI is Streamlit. The pixel gate diagram visualizes synthetic captions and replay time. Evidence buttons pause at the cited frame or telemetry sample. Truck-only search retains inclusive time bounds. The evaluation replay's battery crosses the inclusive 20% limit at 4 s and again at 14 s after recovery. Its warnings depend only on synthetic power samples.
-
-Three fixed cases represent continuous presence, observed departure and brief presence. Labels describe the complete fictional scene. Dropout removes the middle frame before either rule sees it. Each case has at most one reference alert. Delay is measured from its labeled timestamp for true detections only.
+Three fixed cases cover continuous presence, observed departure and brief presence. Both rules see identical inputs within each condition. Dropout removes the middle observation before scoring; the complete fictional scene determines the reference labels. Delay is measured only on true detections.
 
 | Input | Rule | False alerts | Misses | Mean delay |
 |---|---|---:|---:|---|
@@ -39,6 +36,12 @@ Three fixed cases represent continuous presence, observed departure and brief pr
 | Dropout | Basic timer | 1 | 0 | 0 s |
 | Dropout | Gap-aware | 0 | 1 | No true detections |
 
-The suite passed 14 tests. In a desktop browser the alert evidence jumped to N1 at 3 s. Truck-only search returned V5 and opened its original caption at 17 s. A second session began at zero with dropout off while the first showed dropout comparison results. At a 390-pixel viewport the document fit the width and alert evidence remained accessible. These three synthetic cases demonstrate the cost of unavailable evidence; they cannot establish field accuracy. External deployment and optional AI summaries remain outside the implemented prototype.
+The gap-aware rule avoided one false alert but missed one genuine synthetic episode. These three cases show a trade-off; they do not estimate field accuracy.
 
-The fictional access replay pairs decisions by gate, frame ID and simulated second. It logs expected visits and unverified presence, and flags a possible unauthorized crossing only with an explicit matched denial. The separate midnight replay evaluates observed dwell. Vehicle coverage includes captioned cars, vans and trucks.
+## Testing and AI-assisted process
+
+Codex helped build the replay, rules and dashboard. ChatGPT Work independently tested person captions at 0, 3 and 6 s and reproduced a missed alert in the original cart-only rule. The builder corrected the rule and added a regression for all three evidence IDs. Grok helped with the later reviewer-facing iteration. Run the suite with python -B -m unittest discover -v against the submitted revision; retain the result alongside the final walkthrough.
+
+## Limitations and next steps
+
+The app uses synthetic inputs only. It does not infer identity or intent from appearance, analyze images, or actuate real equipment. For more sites, process alerts separately from archival indexing and partition replay data by site. A future vision adapter could turn permitted footage into timestamped observations and be evaluated separately. Live vision and fleet-scale performance have not been tested.
