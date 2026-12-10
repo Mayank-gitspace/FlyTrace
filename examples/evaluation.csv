@@ -4,10 +4,14 @@ second,frame_id,caption
 6,N2,person at gate
 7,N3,gate clear
 8,V0,van at gate
+9,P9,person at garage
 10,V1,van at gate
 11,V2,gate clear
-12,V3,car at gate
+12,V3,car at loading bay
+13,P13,person at drone dock
+14,F14,person climbing at perimeter fence
 16,V4,obscured
-17,V5,truck at gate
+17,V5,truck at perimeter fence
 18,V6,gate clear
+19,P19,person at loading bay
 20,V7,van at gate

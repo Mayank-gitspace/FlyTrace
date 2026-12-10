@@ -14,6 +14,8 @@ REASONS = {
     "expected_visitor": "The visitor-gate frame matches an expected-visitor approval at the same gate and second.",
     "unverified_presence": "The frame shows a person. The available records do not establish access status.",
     "possible_unauthorized_entry": "The caption records a restricted-zone crossing. A denied-entry record matches this exact frame, gate and second.",
+    "fence_presence": "A person stayed at the perimeter fence for six seconds. Each gap is three seconds or less. The caption does not say they climbed.",
+    "fence_climb": "The caption records a person climbing the perimeter fence.",
     "after_hours_alert": "Person observations span six seconds during the 22:00 to 06:00 shift. Each gap is three seconds or less.",
     "alert": "Person observations span six seconds with no gap longer than three seconds.",
     "daytime_presence": "The observed dwell reached six seconds during daytime. No after-hours alert was triggered.",
@@ -22,6 +24,8 @@ REASONS = {
 }
 
 RECOMMENDATIONS = {
+    "fence_presence": "Treat the fence line as suspicious and keep watching the cited frames.",
+    "fence_climb": "Review the cited frames and send someone to the perimeter fence.",
     "after_hours_alert": "Review the cited frames and notify the after-hours contact.",
     "alert": "Review the cited frames and confirm the gate is attended.",
     "possible_unauthorized_entry": "Hold the service gate and match the denial record on this frame.",
@@ -36,7 +40,7 @@ BATTERY_RECOMMENDATION = "Return to the dock before the next pass."
 
 SUBJECTS = ("person", "vehicle", "car", "truck", "van", "cart")
 VEHICLES = ("car", "truck", "van", "vehicle")
-ALERTS = ("after_hours_alert", "alert", "possible_unauthorized_entry")
+ALERTS = ("after_hours_alert", "alert", "possible_unauthorized_entry", "fence_climb")
 COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
 REPEAT_WORDS = {2: "twice", 3: "three times"}
 
@@ -116,6 +120,8 @@ def frame_sentence(row, zone=None, start=None, samples=None):
         sentence = f"Gate clear at {place}, {when}."
     elif folded == "obscured":
         sentence = f"Obscured view at {place}, {when}."
+    elif folded.startswith("person climbing at "):
+        sentence = f"Person climbing at {place}, {when}."
     elif phrase:
         sentence = f"{phrase.capitalize()} spotted at {place}, {when}."
     else:
@@ -134,7 +140,11 @@ def finding_sentence(finding, zone=None, start=None, samples=None):
     else:
         place = zone or "the gate"
     result = finding["result"]
-    if result in ("after_hours_alert", "alert"):
+    if result == "fence_presence":
+        sentence = f"Person at {place} for six seconds, {when}."
+    elif result == "fence_climb":
+        sentence = f"Person climbing at {place}, {when}."
+    elif result in ("after_hours_alert", "alert"):
         sentence = f"Person loitering at {place}, {when}."
     elif result == "daytime_presence":
         sentence = f"Person at {place} for six seconds, {when}."
@@ -220,6 +230,8 @@ def replay_summary(run, now):
     start = run.get("start")
     labels = {
         "after_hours_alert": "after-hours person alert",
+        "fence_presence": "suspicious fence presence",
+        "fence_climb": "fence-climb alert",
         "alert": "sustained person alert",
         "possible_unauthorized_entry": "possible unauthorized entry",
         "daytime_presence": "daytime presence",
@@ -256,15 +268,20 @@ def _evidence_ids(finding):
     return [row["frame_id"] for row in finding.get("evidence") or [] if row and row.get("frame_id")]
 
 
+def _cited(run, item):
+    sentence = finding_sentence(item, run.get("zone"), run.get("start"), run.get("position"))
+    ids = ", ".join(_evidence_ids(item)) or "none"
+    return f"{sentence} Evidence: {ids}. {recommendation(item)}"
+
+
 def _alert_answer(run):
     alerts = [item for item in run["findings"] if item["result"] in ALERTS]
+    watched = [item for item in run["findings"] if item["result"] == "fence_presence"]
+    parts = [_cited(run, item) for item in alerts]
+    parts.extend(f"Suspicious: {_cited(run, item)}" for item in watched)
     if not alerts:
-        return "No security alert in this replay."
-    parts = []
-    for item in alerts:
-        sentence = finding_sentence(item, run.get("zone"), run.get("start"), run.get("position"))
-        ids = ", ".join(_evidence_ids(item)) or "none"
-        parts.append(f"{sentence} Evidence: {ids}. {recommendation(item)}")
+        prefix = "No security alert in this replay."
+        return prefix if not parts else prefix + " " + " ".join(parts)
     return " ".join(parts)
 
 
@@ -405,7 +422,7 @@ def answer_question(question, run):
         return _REFUSAL
     if "batter" in text:
         return _battery_answer(run)
-    if any(word in text for word in ("alert", "loiter", "unauthorized")):
+    if any(word in text for word in ("alert", "loiter", "unauthorized", "suspicious", "climb")):
         return _alert_answer(run)
     if any(word in text for word in ("visit", "twice", "entered", "vehicle")):
         return _visit_answer(run)

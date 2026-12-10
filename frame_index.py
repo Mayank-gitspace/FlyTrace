@@ -33,14 +33,20 @@ def normalize(name):
     return ALIASES.get(key, key)
 
 
+PLACES = {"gate", "main gate", "perimeter fence", "loading bay", "garage", "drone dock", "dock approach"}
+
+
 def caption_tags(caption):
     subjects, separator, location = " ".join(caption.casefold().split()).partition(" at ")
-    if not separator or location != "gate":
+    if not separator or location not in PLACES:
         return []
-    names = subjects.split(" and ")
-    if not all(name in ALIASES for name in names):
-        return []
-    return sorted({normalize(name) for name in names})
+    heads = []
+    for name in subjects.split(" and "):
+        head = name.split(" ", 1)[0]
+        if head not in ALIASES:
+            return []
+        heads.append(head)
+    return sorted({normalize(name) for name in heads}) if heads else []
 
 
 def index_replay(database, replay_id, frames, telemetry):

@@ -2,6 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from analyst import speak
 from dashboard import prepare
 from evaluation import vehicle_log
 from narration import (
@@ -57,13 +58,15 @@ class NarrationTests(unittest.TestCase):
             self.assertEqual(
                 replay_summary(night, 17),
                 "One after-hours person alert at 00:00:00, one evidence gap at 00:00:05, "
-                "one evidence gap at 00:00:10, two vehicle visits, and the latest "
-                "vehicle observation leaves the visit count uncertain. Battery warned twice.")
+                "one evidence gap at 00:00:10, one fence-climb alert at 00:00:08, "
+                "two vehicle visits, and the latest vehicle observation leaves the "
+                "visit count uncertain. Battery warned twice.")
             self.assertEqual(
                 replay_summary(night, 20),
                 "One after-hours person alert at 00:00:00, one evidence gap at 00:00:05, "
-                "one evidence gap at 00:00:10, and three vehicle visits. "
-                "Battery warned twice. Van observed twice at Juniper Gate.")
+                "one evidence gap at 00:00:10, one fence-climb alert at 00:00:08, "
+                "and three vehicle visits. Battery warned twice. "
+                "Van observed twice at Juniper Gate.")
             self.assertNotIn("altitude_m", night["frames"][0])
             self.assertEqual(night["position"][3]["location"], "dock approach")
             objects = answer_question("What objects were in the video?", night)
@@ -72,6 +75,9 @@ class NarrationTests(unittest.TestCase):
             alerts = answer_question("Which alerts fired?", night)
             self.assertIn("Person loitering at Juniper Gate, 00:00:00", alerts)
             self.assertIn("Evidence: N0, N1, N2.", alerts)
+            self.assertIn("Person climbing at perimeter fence, 00:00:08", alerts)
+            self.assertIn("Evidence: F14.", alerts)
+            self.assertNotIn("Suspicious", alerts)
             visits = answer_question("How many vehicle visits?", night)
             self.assertIn("Van observed twice at Juniper Gate.", visits)
             self.assertIn("not counted as a return", visits)
@@ -91,3 +97,18 @@ class NarrationTests(unittest.TestCase):
             access_battery = answer_question("What did the battery do?", access)
             self.assertIn("20% at 4 s", access_battery)
             self.assertNotIn("14 s", access_battery)
+            patrol = next(run for run in runs.values() if run["label"] == "Fence and yard patrol")
+            day = next(run for run in runs.values() if run.get("period") == "daytime")
+            self.assertFalse(any(item["result"] == "fence_presence" for item in day["findings"]))
+            stayed = speak(patrol, 6, "Which alerts fired?")["text"]
+            self.assertIn("No security alert in this replay.", stayed)
+            self.assertIn("Suspicious:", stayed)
+            self.assertIn("Y0, Y1, Y2", stayed)
+            self.assertNotIn("Y3", stayed)
+            climbed = speak(patrol, 9, "did anyone climb")["text"]
+            self.assertIn("Person climbing at perimeter fence, 9 s", climbed)
+            self.assertIn("Evidence: Y3.", climbed)
+            self.assertNotIn("Y4", climbed)
+            self.assertIn("Suspicious:", climbed)
+            both = speak(patrol, 12, "Which alerts fired?")["text"]
+            self.assertIn("Evidence: Y3, Y4.", both)

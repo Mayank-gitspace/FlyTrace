@@ -63,7 +63,14 @@ def speak(run, now, question=""):
 def _seen_through(run, now):
     scoped = dict(run)
     scoped["events"] = [event for event in run["events"] if event["second"] <= now]
-    scoped["findings"] = [item for item in run["findings"] if item["second"] <= now]
+    visible = []
+    for item in run["findings"]:
+        if item["second"] > now:
+            continue
+        evidence = [row for row in item.get("evidence") or []
+                    if not row or row.get("second", now) <= now]
+        visible.append(dict(item, evidence=evidence))
+    scoped["findings"] = visible
     if "frames" in run:
         scoped["frames"] = [row for row in run["frames"] if row["second"] <= now]
     if run.get("warnings") is not None:

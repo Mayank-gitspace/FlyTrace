@@ -9,7 +9,7 @@ def main():
     parser.add_argument("destination")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
-    paths = [*root.glob("*.py"), *root.glob("*.md"), root / "requirements.txt",
+    paths = [*root.glob("*.py"), *root.glob("*.md"), *[root / "console_ui" / n for n in ("index.html", "console.js", "console.css")], root / "requirements.txt",
              root / ".streamlit/config.toml", *root.glob("examples/*.csv"), *root.glob("examples/*.json")]
     with ZipFile(args.destination, "x", compression=ZIP_DEFLATED) as archive:
         for path in sorted(paths):
