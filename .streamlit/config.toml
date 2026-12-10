@@ -18,8 +18,6 @@ paddingTop = "0.4rem"
 paddingBottom = "1.5rem"
 
 [server]
-address = "127.0.0.1"
-port = 8766
 headless = true
 
 [browser]
