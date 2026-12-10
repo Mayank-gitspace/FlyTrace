@@ -1,0 +1,3 @@
+second,frame_id,gate,record_id,decision
+2,A1,visitor gate,AP-01,expected visitor approved
+4,A3,service gate,DN-02,entry denied

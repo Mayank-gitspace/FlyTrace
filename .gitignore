@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+*.sqlite
+.streamlit/secrets.toml
+FlytBase Agentic AI Assignment - Campus.pdf

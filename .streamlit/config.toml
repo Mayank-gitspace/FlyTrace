@@ -1,0 +1,26 @@
+[theme]
+base = "light"
+primaryColor = "#ffd000"
+backgroundColor = "#f4efe2"
+secondaryBackgroundColor = "#fffdf6"
+textColor = "#111111"
+borderColor = "#111111"
+dataframeBorderColor = "#111111"
+showWidgetBorder = true
+baseRadius = "none"
+buttonRadius = "none"
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Archivo Black:https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap, Archivo, sans-serif"
+headingFontSizes = ["2rem", "1.35rem", "1.1rem"]
+headingFontWeights = [400, 400, 400]
+baseFontSize = 15
+paddingTop = "0.4rem"
+paddingBottom = "1.5rem"
+
+[server]
+address = "127.0.0.1"
+port = 8766
+headless = true
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,5 @@
+[
+ {"case":"Continuous presence","captions":["person at gate","person at gate","person at gate"],"expected_alert":6},
+ {"case":"Observed departure","captions":["person at gate","gate clear","person at gate"],"expected_alert":null},
+ {"case":"Brief presence","captions":["gate clear","person at gate","gate clear"],"expected_alert":null}
+]
